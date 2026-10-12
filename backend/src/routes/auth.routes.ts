@@ -295,11 +295,14 @@ authRouter.post('/register-candidate', async (req: Request, res: Response): Prom
     );
     const studentId = studentRows[0].id;
 
-    // 8. Ensure credit account exists in credit.credit_accounts with 5 credits
+    // 8. Credit wallet with the policy's starting balance (50 credits = 5 coins at 10 credits a
+    //    coin). It used to be 5 credits — 0 coins — so a new account could not start an interview.
     await client.query(
       `INSERT INTO credit.credit_accounts (student_id, balance)
-       VALUES ($1, 5)
-       ON CONFLICT (student_id) DO UPDATE SET balance = COALESCE(credit.credit_accounts.balance, 5)`,
+       SELECT $1, COALESCE((SELECT initial_credit_amount FROM credit.credit_policies
+                            WHERE scope_type = 'GLOBAL' AND is_active = TRUE
+                            ORDER BY created_at ASC LIMIT 1), 50)
+       ON CONFLICT (student_id) DO NOTHING`,
       [studentId]
     ).catch(() => {});
 
